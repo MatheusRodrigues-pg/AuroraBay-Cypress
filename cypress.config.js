@@ -1,8 +1,10 @@
+const fs = require('fs')
 const path = require('path')
 const { defineConfig } = require('cypress')
 const dotenv = require('dotenv')
 const { beforeRunHook, afterRunHook } = require('cypress-mochawesome-reporter/lib')
 const { dbTasks, closeDb } = require('./cypress/support/tasks/db')
+const { saveRunSummary } = require('./scripts/ci-summary')
 
 dotenv.config({ path: path.resolve(__dirname, '.env') })
 
@@ -40,13 +42,17 @@ module.exports = defineConfig({
     },
     setupNodeEvents(on, config) {
       on('before:run', async (details) => {
+        fs.rmSync(path.resolve(__dirname, 'reports', 'junit'), { recursive: true, force: true })
         await beforeRunHook(details)
       })
 
       on('task', dbTasks)
 
-      on('after:run', async () => {
+      on('after:run', async (results) => {
         try {
+          if (results && Array.isArray(results.runs)) {
+            saveRunSummary(results)
+          }
           await afterRunHook()
         } finally {
           await closeDb()

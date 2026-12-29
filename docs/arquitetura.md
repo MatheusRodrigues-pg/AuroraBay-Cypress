@@ -18,6 +18,7 @@ Este documento registra as decisões e padrões da suíte E2E e API com **Cypres
   - `app.js`: agregador unificado `app` expondo `app.db` e todos os Page Objects para os arquivos de teste.
   - `e2e.js`: ponto de entrada de suporte do Cypress (carrega `@testing-library/cypress`, `cypress-mochawesome-reporter`, comandos customizados e hook global `afterEach` de teardown de massa).
 - `scripts/list-tests.js`: utilitário para listar rapidamente todos os cenários descobertos sem abrir o navegador.
+- `scripts/ci-summary.js`: gerador de resumo detalhado em Markdown (`reports/summary.md` e `$GITHUB_STEP_SUMMARY` no CI) a partir de `reports/results.json`, exibindo todos os cenários, status, durações, tentativas, falhas detalhadas e status dos defeitos conhecidos (`BUG-01` e `BUG-02`).
 - `.github/workflows/tests.yml`: pipeline de Testes Contínuos (CI/CT) no GitHub Actions.
 
 ## Convenções e boas práticas Cypress

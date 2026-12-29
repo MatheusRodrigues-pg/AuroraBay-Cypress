@@ -9,7 +9,8 @@
     "test:open": "cypress open",
     "test:public": "cypress run --spec \"cypress/e2e/public/**/*.cy.js\"",
     "test:admin": "cypress run --spec \"cypress/e2e/admin/**/*.cy.js\"",
-    "test:list": "node scripts/list-tests.js"
+    "test:list": "node scripts/list-tests.js",
+    "report:summary": "node scripts/ci-summary.js --stdout"
   },
   "devDependencies": {
     "@testing-library/cypress": "^10.0.3",

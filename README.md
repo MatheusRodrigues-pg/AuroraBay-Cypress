@@ -50,12 +50,16 @@ yarn test:public
 
 # Executar apenas os cenários da Área Administrativa
 yarn test:admin
+
+# Exibir o resumo detalhado em Markdown da última execução
+yarn report:summary
 ```
 
 ## Relatórios e Evidências
 
 Após a execução headless (`yarn test`):
-- **Terminal:** resumo completo (`spec` reporter)
+- **Terminal:** resumo completo de cada spec
+- **Resumo detalhado (Markdown / CI):** `reports/summary.md` e `reports/results.json` — publicado automaticamente no **GitHub Actions Job Summary (`$GITHUB_STEP_SUMMARY`)** listando todos os cenários, status, durações, tentativas, detalhes de falhas e rastreamento de bugs conhecidos (`BUG-01` e `BUG-02`)
 - **Relatório HTML:** `reports/html/index.html` (`cypress-mochawesome-reporter`, com screenshots embutidos em falhas)
 - **Relatório JUnit XML:** `reports/junit/results-*.xml` (`mocha-junit-reporter`)
 - **Screenshots de falhas:** `cypress/screenshots/`
