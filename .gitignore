@@ -1,0 +1,17 @@
+# Dependencies
+node_modules/
+
+# Cypress artifacts and reports
+cypress/screenshots/
+cypress/videos/
+cypress/downloads/
+reports/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Execution outputs
+output/*
+!output/.gitkeep

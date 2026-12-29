@@ -1,0 +1,126 @@
+# Testes contínuos com Cypress — Aurora Bay Hotel & Spa
+name: Testes contínuos
+
+on:
+  schedule:
+    - cron: '0 10 * * *' # todo dia às 07:00 de Brasília (10:00 UTC)
+  workflow_dispatch: # botão "Run workflow" para rodar sob demanda
+  push:
+    branches: [main] # só valida o código de teste; não roda a suíte
+  pull_request: # idem
+
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    # Valida o código de teste: instala dependências e lista os cenários sem navegador e sem segredos.
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      CYPRESS_INSTALL_BINARY: 0
+      DATABASE_URL: postgresql://list-only@localhost:5432/none
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - name: Validar sintaxe e listar os cenários
+        run: |
+          node -c cypress.config.js
+          yarn test:list
+
+  check-env:
+    # Confere variáveis e disponibilidade do ambiente alvo antes de gastar minutos com a suíte.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: ${{ vars.BASE_URL }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+      RECEPTIONIST_EMAIL: ${{ secrets.RECEPTIONIST_EMAIL }}
+      RECEPTIONIST_PASSWORD: ${{ secrets.RECEPTIONIST_PASSWORD }}
+      INACTIVE_USER_EMAIL: ${{ secrets.INACTIVE_USER_EMAIL }}
+      INACTIVE_USER_PASSWORD: ${{ secrets.INACTIVE_USER_PASSWORD }}
+    steps:
+      - name: Conferir variáveis obrigatórias (falha cedo, nunca imprime valores)
+        run: |
+          test -n "$BASE_URL" \
+            && test -n "$DATABASE_URL" \
+            && test -n "$ADMIN_EMAIL" \
+            && test -n "$ADMIN_PASSWORD" \
+            && test -n "$RECEPTIONIST_EMAIL" \
+            && test -n "$RECEPTIONIST_PASSWORD" \
+            && test -n "$INACTIVE_USER_EMAIL" \
+            && test -n "$INACTIVE_USER_PASSWORD" \
+            || { echo "Cadastre as variáveis e segredos obrigatórios em Settings → Secrets and variables → Actions"; exit 1; }
+      - name: Recusar a conexão direta do Supabase (o GitHub Actions não tem IPv6)
+        run: |
+          case "$DATABASE_URL" in
+            *@db.*.supabase.co*) echo "DATABASE_URL usa a conexão direta. Use a string do Session pooler (Supabase → Connect → Session pooler)."; exit 1 ;;
+          esac
+      - name: Ambiente alvo no ar
+        run: curl -fsS -o /dev/null --retry 3 --retry-delay 10 --max-time 30 "$BASE_URL"
+
+  regression:
+    # Regressão: suíte Cypress contra o ambiente alvo, com evidência de toda falha.
+    needs: [check-env]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE_URL: ${{ vars.BASE_URL }}
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+      DATABASE_SSL: ${{ vars.DATABASE_SSL || 'true' }}
+      HOTEL_TIMEZONE: ${{ vars.HOTEL_TIMEZONE || 'America/Sao_Paulo' }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+      RECEPTIONIST_EMAIL: ${{ secrets.RECEPTIONIST_EMAIL }}
+      RECEPTIONIST_PASSWORD: ${{ secrets.RECEPTIONIST_PASSWORD }}
+      INACTIVE_USER_EMAIL: ${{ secrets.INACTIVE_USER_EMAIL }}
+      INACTIVE_USER_PASSWORD: ${{ secrets.INACTIVE_USER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: yarn
+      - name: Cache do binário do Cypress
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+      - run: yarn install --frozen-lockfile
+      - name: Adicionar nota de bugs conhecidos no resumo do CI
+        run: |
+          cat << 'EOF' >> "$GITHUB_STEP_SUMMARY"
+          > [!NOTE]
+          > **Falhas propositais para demonstração de bugs reais capturados na aplicação**
+          >
+          > Os 2 cenários abaixo permanecem falhando intencionalmente para evidenciar defeitos conhecidos entre a regra de negócio e a implementação atual:
+
+          | Bug | Cenário | Regra esperada vs. comportamento atual |
+          |---|---|---|
+          | **BUG-01** | `Pagamento simulado de reserva > Calcular corretamente o valor parcelado com acréscimo de 10% — cartão em 11x` | `RN-PAY-08`: deveria registrar R$ 1.100,00 (+10%), mas o backend subtrai R$ 100,00 e persiste R$ 1.000,00. |
+          | **BUG-02** | `Consulta de detalhes e disponibilidade do quarto > Aceitar quantidade de hóspedes no limite da capacidade anunciada da Suíte Romântica com Hidromassagem` | `RN-DISP-04`: quarto anunciado para 2 hóspedes, mas a validação rejeita 2 ou mais hóspedes e desabilita a reserva. |
+
+          EOF
+      - name: Rodar a regressão Cypress
+        run: yarn test
+      - name: Publicar relatórios HTML, JUnit e screenshots (sempre, mesmo com falha)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cypress-regression-${{ github.run_number }}
+          path: |
+            reports/html
+            reports/junit
+            cypress/screenshots
+          retention-days: 30

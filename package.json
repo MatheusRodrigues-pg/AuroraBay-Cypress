@@ -1,0 +1,24 @@
+{
+  "name": "aurorabay-cypress",
+  "version": "1.0.0",
+  "description": "Suíte de automação de testes E2E e API com Cypress e JavaScript para o Aurora Bay Hotel & Spa",
+  "license": "MIT",
+  "scripts": {
+    "test": "cypress run",
+    "test:headed": "cypress run --headed",
+    "test:open": "cypress open",
+    "test:public": "cypress run --spec \"cypress/e2e/public/**/*.cy.js\"",
+    "test:admin": "cypress run --spec \"cypress/e2e/admin/**/*.cy.js\"",
+    "test:list": "node scripts/list-tests.js"
+  },
+  "devDependencies": {
+    "@testing-library/cypress": "^10.0.3",
+    "cypress": "^14.2.0",
+    "cypress-mochawesome-reporter": "^3.8.2",
+    "cypress-multi-reporters": "^1.6.4",
+    "dotenv": "^16.4.7",
+    "kysely": "^0.27.6",
+    "mocha-junit-reporter": "^2.2.1",
+    "pg": "^8.14.1"
+  }
+}

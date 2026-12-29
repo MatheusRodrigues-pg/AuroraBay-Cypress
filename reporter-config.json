@@ -1,0 +1,14 @@
+{
+  "reporterEnabled": "mocha-junit-reporter, cypress-mochawesome-reporter",
+  "mochaJunitReporterReporterOptions": {
+    "mochaFile": "reports/junit/results-[hash].xml"
+  },
+  "cypressMochawesomeReporterReporterOptions": {
+    "reportDir": "reports/html",
+    "charts": true,
+    "reportPageTitle": "Regressão Cypress — Aurora Bay Hotel & Spa",
+    "embeddedScreenshots": true,
+    "inlineAssets": true,
+    "saveAllAttempts": false
+  }
+}
