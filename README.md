@@ -15,6 +15,7 @@ O **Aurora Bay Hotel & Spa** é uma aplicação web de gestão e reservas hotele
 
 - **🌐 Área Pública (Clientes):** busca rápida na página inicial, exploração e filtragem do catálogo de quartos (texto sem acento, comodidades, faixa de preço, capacidade e disponibilidade por período), consulta de detalhes e cálculo de diárias, criação de reserva com validação de CPF e regras de estadia, pagamento simulado (cartão de crédito com parcelamento e PIX), exibição de comprovante/recibo e consulta pública por código (`AUR-XXXXXX`).
 - **🔐 Área Administrativa (Equipe do Hotel):** autenticação por perfis (`Administrador` e `Recepcionista`), dashboard operacional com KPIs de reservas/receita, CRUD de quartos com reflexo imediato no catálogo público, gerenciamento de comodidades e gestão completa do ciclo de vida das reservas (filtros, transições de status, histórico auditável e permissões por perfil).
+- **🔌 API REST:** cobertura direta de contratos HTTP, autenticação via `Authorization: Bearer <token>`, paginação (`meta`), códigos de erro padronizados, regras de negócio sem passar pela UI (bypass de front-end), RBAC e endpoints sem tela na aplicação (`/api/health`, `/api/customers`, `/api/payments`, `/api/payments/test-cards`, `PUT /api/reservations/:id` e `/api/reservations/:id/history`).
 
 ---
 
@@ -38,6 +39,7 @@ A documentação funcional foi mantida desacoplada da tecnologia de automação,
   - [Gerenciamento de Quartos](docs/admin/gerenciamento-de-quartos.md)
   - [Gerenciamento de Comodidades](docs/admin/gerenciamento-de-comodidades.md)
   - [Gerenciamento de Reservas](docs/admin/gerenciamento-de-reservas.md)
+- 🔌 **[Especificações Exclusivas de API REST](docs/cenarios-api.md)** (8 módulos em Gherkin declarativo): utilitários (`/api/health`, `/api/test/reset`), autenticação JWT/RBAC, gestão de clientes (`/api/customers`), quartos e disponibilidade, comodidades, reservas (`PUT`/`PATCH`/`DELETE`/histórico), pagamentos simulados e dashboard administrativo.
 
 ---
 
@@ -65,7 +67,8 @@ A automação foi construída em **Cypress + JavaScript (Node.js)** utilizando r
 - **Comandos customizados (`cypress/support/commands.js`):**
   - `cy.getByQaId()` — consulta padronizada por `data-qa-id`;
   - `cy.fillField()` — preenchimento seguro de campos (incluindo limpeza de strings vazias);
-  - `cy.apiRequest()` — requisições HTTP autenticadas integradas à variável `API_BASE_URL` e aos cookies de sessão do navegador.
+  - `cy.apiRequest()` — requisições HTTP integradas à variável `API_BASE_URL` (suportando tanto cookies de sessão quanto headers `Authorization: Bearer <token>`);
+  - `cy.apiLogin()` — autenticação direta via `POST /api/auth/login` por perfil (`'admin'` ou `'receptionist'`), retornando o token JWT para os testes de API.
 - **Gestão de massa via `cy.task()`:** conexão PostgreSQL com **Kysely** + **pg** isolada no processo Node.js (`cypress/support/tasks/db.js`), respeitando o modelo de execução do Cypress.
 - **Relatórios múltiplos:**
   - Resumo executivo completo em Markdown (`scripts/ci-summary.js` → `reports/summary.md` e `$GITHUB_STEP_SUMMARY`);
@@ -76,8 +79,9 @@ A automação foi construída em **Cypress + JavaScript (Node.js)** utilizando r
 ├── .github/workflows/tests.yml   # Pipeline de Testes Contínuos (CI/CT)
 ├── cypress/
 │   ├── e2e/
-│   │   ├── public/               # 7 specs (41 cenários) — Área Pública
-│   │   └── admin/                # 5 specs (24 cenários) — Área Administrativa
+│   │   ├── public/               # 7 specs (41 cenários) — Área Pública (UI)
+│   │   ├── admin/                # 5 specs (24 cenários) — Área Administrativa (UI)
+│   │   └── api/                  # 8 specs (41 cenários) — Testes Exclusivos de API REST
 │   └── support/
 │       ├── pages/                # 12 Page Objects (*.page.js)
 │       ├── tasks/db.js           # Tarefas Node.js (Kysely + PostgreSQL)
@@ -111,15 +115,18 @@ A segurança de credenciais e chaves de acesso é tratada desde o desenvolviment
 
 ## 📊 Cobertura e Defeitos Conhecidos Monitorados
 
-A suíte cobre **65 cenários automatizados** distribuídos em **12 arquivos de teste** (41 na Área Pública e 24 na Área Administrativa):
+A suíte cobre **106 cenários automatizados** distribuídos em **20 arquivos de teste**:
 
-- **63 cenários aprovados** validando fluxos positivos, negativos, validações de campos, regras de negócio, RBAC e fluxos ponta a ponta.
-- **2 cenários com falha intencional** mantidos ativos na regressão para evidenciar defeitos reais conhecidos na aplicação:
+- **🌐 Área Pública (`cypress/e2e/public/`):** 7 arquivos · 41 cenários.
+- **🔐 Área Administrativa (`cypress/e2e/admin/`):** 5 arquivos · 24 cenários.
+- **🔌 API REST (`cypress/e2e/api/`):** 8 arquivos · 41 cenários (39 ativos + 2 pendentes com `it.skip` para `POST /api/test/reset`, evitando reset destrutivo em banco compartilhado).
 
-| Bug | Regra | Cenário | Comportamento esperado vs. atual |
+Os **2 defeitos conhecidos** da aplicação são monitorados tanto na camada de interface quanto diretamente nos contratos da API REST:
+
+| Bug | Regra | Cobertura (UI + API) | Comportamento esperado vs. atual |
 |---|---|---|---|
-| **BUG-01** | `RN-PAY-08` | Pagamento simulado › Cartão em 11x | Deveria registrar R$ 1.100,00 (+10%), mas o backend subtrai R$ 100,00 e persiste R$ 1.000,00. |
-| **BUG-02** | `RN-DISP-04` | Detalhes do quarto › Suíte Romântica com Hidromassagem (2 hóspedes) | Quarto anunciado para 2 hóspedes, mas a validação rejeita 2 ou mais hóspedes e desabilita a reserva. |
+| **BUG-01** | `RN-PAY-08` | `public/pagamento-simulado.cy.js` e `api/pagamentos.cy.js` (11x no cartão) | Deveria registrar R$ 1.100,00 (+10%), mas o backend subtrai R$ 100,00 e persiste R$ 1.000,00. |
+| **BUG-02** | `RN-DISP-04` | `public/detalhes-do-quarto.cy.js`, `api/quartos.cy.js` (`/availability`) e `api/reservas.cy.js` (`POST /api/reservations`) | Suíte Romântica com Hidromassagem anunciada para 2 hóspedes, mas a validação rejeita 2 ou mais hóspedes (`422 CAPACITY_EXCEEDED`). |
 
 ---
 
@@ -166,6 +173,9 @@ yarn test:public
 # Executar apenas a Área Administrativa (24 cenários)
 yarn test:admin
 
+# Executar apenas os testes exclusivos de API REST (41 cenários)
+yarn test:api
+
 # Exibir no terminal o resumo detalhado em Markdown da última execução
 yarn report:summary
 ```
@@ -176,5 +186,5 @@ yarn report:summary
 
 O pipeline em [`.github/workflows/tests.yml`](.github/workflows/tests.yml) opera em dois fluxos:
 
-- **Validação rápida (`push` na `main` e `pull_request`):** valida a sintaxe dos scripts e lista os 65 cenários descobertos sem instalar navegador ou acessar segredos.
-- **Regressão completa (`workflow_dispatch` sob demanda):** valida variáveis e disponibilidade do ambiente alvo (`check-env`), executa toda a suíte Cypress com cache do binário, publica o **resumo completo de todos os 65 cenários diretamente no GitHub Actions Job Summary** (com status por cenário, duração, tentativas, erros detalhados e classificação automática entre bugs conhecidos e regressões inesperadas) e faz upload dos artefatos (`reports/html`, `reports/junit`, `reports/summary.md`, `reports/results.json` e `cypress/screenshots`) com retenção de 30 dias.
+- **Validação rápida (`push` na `main` e `pull_request`):** valida a sintaxe dos scripts e lista os 106 cenários descobertos sem instalar navegador ou acessar segredos.
+- **Regressão completa (`workflow_dispatch` sob demanda):** valida variáveis e disponibilidade do ambiente alvo (`check-env`), executa toda a suíte Cypress com cache do binário, publica o **resumo completo de todos os 106 cenários diretamente no GitHub Actions Job Summary** (com status por cenário, duração, tentativas, erros detalhados e classificação automática entre bugs conhecidos e regressões inesperadas) e faz upload dos artefatos (`reports/html`, `reports/junit`, `reports/summary.md`, `reports/results.json` e `cypress/screenshots`) com retenção de 30 dias.
