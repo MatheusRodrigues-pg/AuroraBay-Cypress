@@ -6,7 +6,8 @@
 ## Especificações em Gherkin por Módulo
 - [Área Pública (Clientes)](public/README.md) — 7 funcionalidades
 - [Área Administrativa](admin/README.md) — 5 funcionalidades
+- [Cenários Exclusivos de API REST](cenarios-api.md) — 8 módulos de contrato, RBAC e endpoints sem UI
 
 ## Defeitos conhecidos monitorados pelos cenários
-- **BUG-01 (`RN-PAY-08`):** divergência de R$ 100,00 no pagamento parcelado em 11x no cartão de crédito — coberto em [Pagamento Simulado](public/pagamento-simulado.md).
-- **BUG-02 (`RN-DISP-04`):** rejeição indevida de 2 hóspedes na Suíte Romântica com Hidromassagem — coberto em [Detalhes do Quarto](public/detalhes-do-quarto.md).
+- **BUG-01 (`RN-PAY-08`):** divergência de R$ 100,00 no pagamento parcelado em 11x no cartão de crédito — coberto em [Pagamento Simulado](public/pagamento-simulado.md) e [Cenários Exclusivos de API REST](cenarios-api.md).
+- **BUG-02 (`RN-DISP-04`):** rejeição indevida de 2 hóspedes na Suíte Romântica com Hidromassagem — coberto em [Detalhes do Quarto](public/detalhes-do-quarto.md) e [Cenários Exclusivos de API REST](cenarios-api.md).
